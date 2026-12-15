@@ -18,6 +18,8 @@ PAGOS = ("Efectivo", "Tarjeta", "Transferencia")
 ACTIVOS = ("nuevo", "preparando", "listo")
 CERRADOS = ("entregado", "cancelado")
 MAX_CANTIDAD = 50
+OPINIONES = ("Excelente", "Buena", "Regular", "Mala")
+COLUMNAS_NUEVAS = (("recibido", "BIGINT"), ("calificado", "BIGINT"), ("calificacion", "TEXT"), ("comentario", "TEXT"))
 
 TABLAS = (
     "CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)",
@@ -102,6 +104,11 @@ class Datos:
         with self._candado:
             for sentencia in TABLAS:
                 self._hacer([(sentencia, ())])
+            for columna, tipo in COLUMNAS_NUEVAS:  # bases creadas con versiones anteriores
+                try:
+                    self._leer(f"SELECT {columna} FROM pedidos LIMIT 1")
+                except Exception:
+                    self._hacer([(f"ALTER TABLE pedidos ADD COLUMN {columna} {tipo}", ())])
             if not self._leer("SELECT 1 AS x FROM ajustes WHERE clave='nombre'"):
                 self._hacer(self._ejemplo())
 
@@ -274,7 +281,26 @@ class Datos:
             self._hacer([("UPDATE pedidos SET estado=?, cobrado=COALESCE(cobrado, ?) WHERE id=?",
                           (estado, ahora_ms(), oid))])
         else:
-            self._hacer([("UPDATE pedidos SET estado=?, cobrado=NULL WHERE id=?", (estado, oid))])
+            self._hacer([("UPDATE pedidos SET estado=?, cobrado=NULL, recibido=NULL WHERE id=?", (estado, oid))])
+
+    def confirmar_recibido(self, oid: str):
+        """El cliente confirma; solo vale cuando el restaurante ya marcó la entrega."""
+        self._hacer([("UPDATE pedidos SET recibido=? WHERE id=? AND estado='entregado' AND recibido IS NULL",
+                      (ahora_ms(), oid))])
+
+    def calificar(self, oid: str, calificacion: str, comentario: str = ""):
+        if calificacion not in OPINIONES:
+            raise ErrorDatos("Elige cómo te fue.")
+        self._hacer([("UPDATE pedidos SET calificacion=?, comentario=?, calificado=?"
+                      " WHERE id=? AND recibido IS NOT NULL AND calificacion IS NULL",
+                      (calificacion, limpiar(comentario, 300), ahora_ms(), oid))])
+
+    def opiniones(self) -> dict:
+        cuenta = {f["calificacion"]: int(f["n"]) for f in self._leer(
+            "SELECT calificacion, COUNT(*) AS n FROM pedidos WHERE calificacion IS NOT NULL GROUP BY calificacion")}
+        return {"cuenta": {o: cuenta.get(o, 0) for o in OPINIONES},
+                "lista": self._leer("SELECT * FROM pedidos WHERE calificacion IS NOT NULL"
+                                    " ORDER BY calificado DESC LIMIT 50")}
 
     def poner_minutos(self, oid: str, minutos: int):
         self._hacer([("UPDATE pedidos SET minutos=?, listo_a=? WHERE id=?",

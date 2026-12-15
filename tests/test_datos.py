@@ -35,6 +35,29 @@ class Pruebas(unittest.TestCase):
         self.b.cambiar_estado(oid, "preparando")
         self.assertEqual(self.b.caja(d.hoy())["total"], 0)
 
+    def test_recibido_y_opinion(self):
+        oid = self.pedir()
+        self.b.confirmar_recibido(oid)  # todavía no lo han entregado
+        self.b.calificar(oid, "Mala")
+        self.assertEqual((self.b.pedido(oid)["recibido"], self.b.pedido(oid)["calificacion"]), (None, None))
+        self.b.cambiar_estado(oid, "entregado")
+        self.b.confirmar_recibido(oid)
+        with self.assertRaises(d.ErrorDatos):
+            self.b.calificar(oid, None)
+        self.b.calificar(oid, "Buena", "  Muy  rico ")
+        self.b.calificar(oid, "Mala")  # la opinión no se puede cambiar
+        o = self.b.opiniones()
+        self.assertEqual((o["cuenta"]["Buena"], o["cuenta"]["Mala"], o["lista"][0]["comentario"]), (1, 0, "Muy rico"))
+
+    def test_base_de_version_anterior(self):
+        archivo = os.path.join(tempfile.mkdtemp(), "vieja.db")
+        con = d.sqlite3.connect(archivo)
+        for sentencia in d.TABLAS:
+            con.execute(sentencia)
+        con.commit()
+        con.close()
+        self.assertEqual(d.Datos(archivo=archivo).opiniones()["lista"], [])
+
     def test_domicilio(self):
         envio = self.b.ajustes()["domicilio"]
         oid = self.pedir(modo="domicilio", direccion="Calle 10", total_visto=self.p["precio"] * 2 + envio)

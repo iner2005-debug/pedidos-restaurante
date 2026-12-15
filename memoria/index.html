@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"></head><body>
+<script>
+// Componente invisible: recuerda en el celular los pedidos abiertos, para que no se pierdan al cerrar la página.
+const enviar=(type,d)=>parent.postMessage({isStreamlitMessage:true,type,...d},'*');
+let leido=false;
+addEventListener('message',e=>{if(e.data?.type!=='streamlit:render')return;
+ const {pedidos,leer}=e.data.args||{};
+ try{
+  if(leer){if(!leido){leido=true;const v=localStorage.getItem('pedidos_abiertos')||'';if(v)enviar('streamlit:setComponentValue',{dataType:'json',value:v})}}
+  else if(pedidos)localStorage.setItem('pedidos_abiertos',pedidos);
+  else localStorage.removeItem('pedidos_abiertos');
+ }catch{}
+ enviar('streamlit:setFrameHeight',{height:0})});
+enviar('streamlit:componentReady',{apiVersion:1});
+</script></body></html>

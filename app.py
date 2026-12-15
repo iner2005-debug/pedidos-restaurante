@@ -43,9 +43,12 @@ TIEMPOS = [10, 15, 20, 30, 45, 60, 90]
 ICONOS = {"Entradas": "🥟", "Platos fuertes": "🍛", "Bebidas": "🥤", "Postres": "🍮"}
 ESTADOS = {"nuevo": "🆕 Nuevo", "preparando": "👨‍🍳 En preparación", "listo": "✅ Listo",
            "entregado": "💵 Entregado y cobrado", "cancelado": "❌ Cancelado"}
+CARAS = {"Excelente": "🤩", "Buena": "🙂", "Regular": "😐", "Mala": "😞"}
+MAX_PEDIDOS_ABIERTOS = 5     # que un mismo cliente sigue en su pantalla
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 # Botón que pide permiso al celular y devuelve {lat, lng, precision}
+memoria = components.declare_component("memoria", path=str(Path(__file__).parent / "memoria"))
 boton_ubicacion = components.declare_component("ubicacion", path=str(Path(__file__).parent / "ubicacion"))
 
 # Las mismas tarjetas de la app de llamado de pacientes
@@ -225,34 +228,93 @@ def enviar_pedido(total: int):
         s[clave] = 0
     s.pide_nota = ""
     s.recien_enviado = True
-    st.query_params["pedido"] = oid
+    guardar_abiertos(pedidos_abiertos() + [oid])
 
 
-def ocultar_pedido():
-    if "pedido" in st.query_params:
+def pedidos_abiertos() -> list[str]:
+    return [i for i in st.query_params.get("pedido", "").split(",") if i][:MAX_PEDIDOS_ABIERTOS]
+
+
+def guardar_abiertos(ids: list[str]):
+    if ids:
+        st.query_params["pedido"] = ",".join(ids[-MAX_PEDIDOS_ABIERTOS:])
+    elif "pedido" in st.query_params:
         del st.query_params["pedido"]
+
+
+def cerrar_pedido(oid: str):
+    """Quita de la pantalla un pedido que ya terminó."""
+    st.session_state.setdefault("cerrados", set()).add(oid)
+    guardar_abiertos([i for i in pedidos_abiertos() if i != oid])
+
+
+def recordar_pedidos():
+    """Recupera los pedidos abiertos aunque el cliente haya cerrado la página."""
+    if pedidos_abiertos():
+        memoria(pedidos=",".join(pedidos_abiertos()), leer=False, key="memoria_guarda", default=None)
+        return
+    cerrados = st.session_state.get("cerrados", set())
+    if cerrados:
+        memoria(pedidos="", leer=False, key="memoria_guarda", default=None)
+        return
+    guardados = memoria(pedidos="", leer=True, key="memoria_lee", default=None)
+    if isinstance(guardados, str) and not st.session_state.get("ya_recuperado"):
+        st.session_state.ya_recuperado = True
+        ids = [i for i in guardados.split(",")[:MAX_PEDIDOS_ABIERTOS] if i and (base().pedido(i) or {}).get("id")]
+        if ids:
+            guardar_abiertos(ids)
+            st.rerun()
+
+
+def confirmar_recibido(oid: str):
+    base().confirmar_recibido(oid)
 
 
 @st.fragment(run_every="8s")
 def seguimiento(oid: str):
     p = base().pedido(oid)
     if not p:
+        cerrar_pedido(oid)
         return
     dom = p["modo"] == "domicilio"
     texto, clase = {
         "nuevo": ("Recibido", "activa"), "preparando": ("En preparación", "activa"),
         "listo": ("¡Listo, va en camino!" if dom else "¡Listo!", "activa"),
-        "entregado": ("Entregado", ""), "cancelado": ("Cancelado", "ultimo"),
+        "entregado": ("¡Gracias!" if p["calificacion"] else "Pedido recibido" if p["recibido"] else "¿Ya lo recibiste?",
+                      "activa"), "cancelado": ("Cancelado", "ultimo"),
     }[p["estado"]]
     if p["estado"] in ("nuevo", "preparando"):
         espera = (f"{'Llega' if dom else 'Listo'} en unos {p['minutos']} minutos, hacia las {d.hora(p['listo_a'])}"
                   if p["minutos"] else "Aquí verás cuánto se demora.")
     else:
-        espera = f"Te contactamos al {html.escape(p['celular'])}" if p["estado"] != "entregado" else "¡Gracias!"
+        espera = {"entregado": "Tu opinión ya le llegó al restaurante." if p["calificacion"] else
+                  "Cuéntanos cómo te fue." if p["recibido"] else "El restaurante marcó tu pedido como entregado.",
+                  }.get(p["estado"], f"Te contactamos al {html.escape(p['celular'])}")
     donde = "Domicilio: " + html.escape(p["direccion"]) if dom else f"Mesa {p['mesa']}"
     st.markdown(f'<div class="tarjeta {clase}"><div class="cons">Tu pedido {p["codigo"]}</div>'
                 f'<div class="pac">{texto}</div><div class="info"><b>{espera}</b></div>'
                 f'<div class="info">{donde}, total {ph(p["total"])}</div></div>', unsafe_allow_html=True)
+    if p["estado"] == "entregado" and not p["recibido"]:
+        st.button("✅ Sí, recibido", key=f"rec_{oid}", type="primary", on_click=confirmar_recibido, args=(oid,),
+                  width="stretch")
+        st.caption("Tócalo solo cuando tengas tu pedido.")
+    elif p["estado"] == "entregado" and not p["calificacion"]:
+        with st.form(f"opinion_{oid}"):
+            opinion = st.radio("¿Cómo fue tu experiencia?", list(d.OPINIONES), index=None, key=f"cal_{oid}",
+                               format_func=lambda o: f"{CARAS[o]} {o}")
+            comentario = st.text_area("Cuéntanos más (opcional)", key=f"com_{oid}", max_chars=300)
+            enviar = st.form_submit_button("📨 Enviar opinión", type="primary")
+        if enviar:
+            try:
+                base().calificar(oid, opinion, comentario)
+            except d.ErrorDatos as e:
+                st.error(str(e))
+            else:
+                st.rerun()
+    elif p["estado"] in d.CERRADOS:
+        if st.button("Cerrar este pedido", key=f"cer_{oid}", width="stretch"):
+            cerrar_pedido(oid)
+            st.rerun()
 
 
 def pantalla_cliente():
@@ -267,11 +329,11 @@ def pantalla_cliente():
     if es_demo():
         st.caption("Versión de demostración. Usa un nombre, celular y dirección inventados.")
     if st.session_state.pop("recien_enviado", False):
-        st.success("Pedido enviado. Deja esta página abierta para ver cuánto se demora.")
+        st.success("Pedido enviado. Aquí verás cuánto se demora; si cierras la página, vuelve a entrar y seguirá aquí.")
     mostrar_mensaje()
-    if st.query_params.get("pedido"):
-        seguimiento(st.query_params["pedido"])
-        st.button("Ocultar este pedido", on_click=ocultar_pedido)
+    recordar_pedidos()
+    for oid in pedidos_abiertos():
+        seguimiento(oid)
 
     disponibles = [p for p in menu() if p["disponible"]]
     if not disponibles:
@@ -378,6 +440,13 @@ def tarjeta_pedido(p: dict, restaurante: str):
         lugar = html.escape(p["direccion"] + (". " + p["referencia"] if p["referencia"] else ""))
         lugar = f'<div class="info">📍 {lugar}</div>'
     espera = ""
+    if estado == "entregado":
+        espera = (f"✅ El cliente confirmó que lo recibió a las {d.hora(p['recibido'])}" if p["recibido"]
+                  else "⏳ Falta que el cliente confirme que lo recibió")
+        espera = f'<div class="info">{espera}</div>'
+        if p["calificacion"]:
+            espera += (f'<div class="info"><b>{CARAS[p["calificacion"]]} {p["calificacion"]}</b>'
+                       f'{": " + html.escape(p["comentario"]) if p["comentario"] else ""}</div>')
     if p["minutos"] and estado in ("nuevo", "preparando"):
         espera = f'<div class="info">⏱️ {p["minutos"]} min, hacia las {d.hora(p["listo_a"])}</div>'
     with st.container(border=True):
@@ -412,6 +481,46 @@ def tarjeta_pedido(p: dict, restaurante: str):
                           args=(p["id"], "cancelado"))
 
 
+def avisar_opiniones():
+    """Aviso corto cuando llega una opinión nueva."""
+    lista = base().opiniones()["lista"]
+    vistas = st.session_state.get("opiniones_vistas")
+    st.session_state.opiniones_vistas = {p["id"] for p in lista}
+    for p in lista if vistas is not None else []:
+        if p["id"] not in vistas:
+            st.toast(f"Nueva opinión del pedido {p['codigo']}: {p['calificacion']}", icon=CARAS[p["calificacion"]])
+
+
+@st.fragment(run_every="15s")
+def vista_opiniones():
+    o = base().opiniones()
+    total = sum(o["cuenta"].values())
+    if not total:
+        st.info("Aún no hay opiniones. Llegan cuando el cliente confirma que recibió su pedido y califica.")
+        return
+    buenas = o["cuenta"]["Excelente"] + o["cuenta"]["Buena"]
+    st.markdown(f'<div class="tarjeta {"activa" if buenas * 2 >= total else "ultimo"}"><div class="cons">Clientes contentos</div>'
+                f'<div class="pac">{round(100 * buenas / total)} %</div>'
+                f'<div class="info">{buenas} de {total} {"opinión" if total == 1 else "opiniones"} entre buena y excelente</div></div>',
+                unsafe_allow_html=True)
+    for columna, (opinion, n) in zip(st.columns(4), o["cuenta"].items()):
+        columna.metric(f"{CARAS[opinion]} {opinion}", n)
+    restaurante = ajustes()["nombre"]
+    for p in o["lista"]:
+        clase = {"Mala": "ultimo", "Regular": ""}.get(p["calificacion"], "activa")
+        cuando = d.fecha_local(p["calificado"])
+        comentario = f'<div class="items">“{html.escape(p["comentario"])}”</div>' if p["comentario"] else ""
+        with st.container(border=True):
+            st.markdown(f'<div class="tarjeta {clase}"><div class="pac">{CARAS[p["calificacion"]]} {p["calificacion"]}</div>'
+                        f'{comentario}<div class="info">👤 {html.escape(p["nombre"])}, pedido {p["codigo"]}</div>'
+                        f'<div class="info">{cuando.day} {MESES[cuando.month - 1]}, {d.hora(p["calificado"])}</div></div>',
+                        unsafe_allow_html=True)
+            if p["calificacion"] in ("Mala", "Regular"):
+                st.link_button("💬 Escribirle al cliente", d.enlace_whatsapp(
+                    p["celular"], f"Hola {p['nombre']}, te escribimos de {restaurante} por tu pedido {p['codigo']}. "
+                                  "Sentimos que no te haya ido bien. ¿Nos cuentas qué pasó?"), width="stretch")
+
+
 @st.fragment(run_every="8s")
 def vista_pedidos():
     restaurante = ajustes()["nombre"]
@@ -423,6 +532,7 @@ def vista_pedidos():
     if conocidos is not None and ids - conocidos:
         st.warning("🔔 ¡Llegó un pedido nuevo!")
         st.audio(sonido_aviso(), format="audio/wav", autoplay=True)
+    avisar_opiniones()
     m1, m2, m3 = st.columns(3)
     m1.metric("🆕 Nuevos", len(ids))
     m2.metric("👨‍🍳 En preparación", sum(p["estado"] == "preparando" for p in activos))
@@ -610,7 +720,7 @@ def vista_ajustes():
 def restaurar_demo():
     base().restaurar_ejemplo()
     refrescar_menu()
-    for clave in ("conocidos", "dia_caja"):
+    for clave in ("conocidos", "dia_caja", "opiniones_vistas"):
         st.session_state.pop(clave, None)
     poner_mensaje("success", "La demostración quedó como nueva.")
 
@@ -625,6 +735,7 @@ def pantalla_restaurante():
         pedir_clave("restaurante", clave, "🔒 Ingreso del restaurante")
         return
     vistas = {"🧾 Pedidos": vista_pedidos, "💰 Caja": vista_caja, "📊 Estadísticas": vista_estadisticas,
+              "⭐ Opiniones": vista_opiniones,
               "🍛 Platos y bebidas": vista_menu, "⚙️ Ajustes": vista_ajustes}
     st.title(f"🍽️ {ajustes()['nombre']}")
     if es_demo():
