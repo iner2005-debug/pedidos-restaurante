@@ -319,6 +319,25 @@ PERIODOS = {  # cuántos se muestran y cuál es el primer día de cada uno
 }
 
 
+def enlace_gps(punto) -> str:
+    """Enlace de Google Maps para el punto que mandó el celular; vacío si no sirve."""
+    try:
+        lat, lng = float(punto["lat"]), float(punto["lng"])
+    except (TypeError, KeyError, ValueError):
+        return ""
+    return f"https://www.google.com/maps?q={lat:.6f},{lng:.6f}" if abs(lat) <= 90 and abs(lng) <= 180 else ""
+
+
+def enlaces_mapa(p: dict) -> tuple[str, str]:
+    """(Google Maps, Waze) para un domicilio: el punto exacto si lo hay; si no, la dirección escrita."""
+    punto = re.fullmatch(r"https://www\.google\.com/maps\?q=(-?[\d.]+,-?[\d.]+)", p["mapa"])
+    if punto:
+        return p["mapa"], f"https://waze.com/ul?ll={punto[1]}&navigate=yes"
+    direccion = quote(p["direccion"], safe="")
+    return (p["mapa"] or f"https://www.google.com/maps/search/?api=1&query={direccion}",
+            f"https://waze.com/ul?q={direccion}&navigate=yes")
+
+
 def mensaje_whatsapp(p: dict, restaurante: str) -> str:
     dom, texto = p["modo"] == "domicilio", f"Tu pedido {p['codigo']}"
     if p["estado"] == "listo":

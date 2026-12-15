@@ -40,6 +40,15 @@ class Pruebas(unittest.TestCase):
         oid = self.pedir(modo="domicilio", direccion="Calle 10", total_visto=self.p["precio"] * 2 + envio)
         self.assertEqual(self.b.pedido(oid)["domicilio"], envio)
 
+    def test_mapas(self):
+        gps = d.enlace_gps({"lat": 4.6097102, "lng": -74.081749, "precision": 12})
+        self.assertEqual(d.enlaces_mapa({"mapa": gps, "direccion": "x"}),
+                         ("https://www.google.com/maps?q=4.609710,-74.081749",
+                          "https://waze.com/ul?ll=4.609710,-74.081749&navigate=yes"))
+        self.assertIn("q=Calle%2010%20%23%204-20&", d.enlaces_mapa({"mapa": "", "direccion": "Calle 10 # 4-20"})[1])
+        for malo in (None, {}, {"lat": "x", "lng": 1}, {"lat": 100, "lng": 1}, {"lat": float("nan"), "lng": 1}):
+            self.assertEqual(d.enlace_gps(malo), "")
+
     def test_rechaza(self):
         for malo in ({"total_visto": 1}, {"celular": "12"}, {"mesa": 99}, {"mesa": None}, {"carrito": {}},
                      {"carrito": {self.p["id"]: -1}}, {"modo": "domicilio"}, {"nombre": " "}, {"pago": "x"},

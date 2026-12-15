@@ -41,6 +41,7 @@ Mientras no haya `base_datos` en los Secrets, la app funciona como demostración
 ## Cómo funciona
 
 - El cliente pone cantidades, escoge mesa o domicilio y deja su celular. Luego ve el estado y la demora de su pedido.
+- En domicilios, el cliente toca «Enviar mi ubicación» y el celular le pide permiso. El restaurante la abre en Google Maps o Waze.
 - El restaurante recibe el pedido con un sonido, escoge cuánto se demora y puede escribir por WhatsApp o llamar. A los celulares de 10 dígitos les agrega el 57 de Colombia.
 - Una venta entra a la **caja** al tocar «Entregado y cobrado». Si el pedido se reabre, sale.
 - Las **estadísticas** muestran ventas diarias, semanales, mensuales y anuales, y lo más vendido.

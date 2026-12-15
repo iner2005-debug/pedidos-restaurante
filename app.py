@@ -7,10 +7,12 @@ import struct
 import time
 import wave
 from datetime import timedelta
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import datos as d
 
@@ -29,6 +31,9 @@ ESTADOS = {"nuevo": "🆕 Nuevo", "preparando": "👨‍🍳 En preparación", "
            "entregado": "💵 Entregado y cobrado", "cancelado": "❌ Cancelado"}
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
+# Botón que pide permiso al celular y devuelve {lat, lng, precision}
+boton_ubicacion = components.declare_component("ubicacion", path=str(Path(__file__).parent / "ubicacion"))
+
 # Las mismas tarjetas de la app de llamado de pacientes
 ESTILOS = """
 <style>
@@ -46,6 +51,8 @@ ESTILOS = """
 .plato .foto { width: 88px; height: 88px; flex: none; border-radius: 14px; object-fit: cover; background: #f1f5f9;
     display: flex; align-items: center; justify-content: center; font-size: 2.6rem; }
 .plato b { font-size: 1.15rem; } .plato .desc { opacity: .75; font-size: .95rem; } .plato .precio { font-weight: 800; font-size: 1.15rem; }
+.mapas a { display: block; color: #2563eb !important; text-decoration: underline !important; font-weight: 700;
+    font-size: 1.05rem; padding: 10px 4px; overflow-wrap: anywhere; }
 a.flotante { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000; max-width: 560px; margin: auto;
     background: #dc2626; color: #fff !important; text-decoration: none !important; font-weight: 700; text-align: center;
     border-radius: 14px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
@@ -188,7 +195,8 @@ def enviar_pedido(total: int):
     modo = "domicilio" if s.get("pide_modo") == "🛵 A domicilio" else "mesa"
     try:
         oid = base().crear_pedido(
-            carrito(), modo, s.get("pide_mesa"), s.get("pide_direccion"), s.get("pide_referencia"), s.get("pide_mapa"),
+            carrito(), modo, s.get("pide_mesa"), s.get("pide_direccion"), s.get("pide_referencia"),
+            d.enlace_gps(s.get("pide_gps")) or s.get("pide_mapa"),
             s.get("pide_nombre"), s.get("pide_celular"), s.get("pide_pago"), s.get("pide_nota"), total)
     except d.ErrorDatos as e:
         refrescar_menu()
@@ -290,8 +298,11 @@ def pantalla_cliente():
         st.text_input("Dirección y barrio", key="pide_direccion", max_chars=160)
         st.text_input("Cómo llegar (opcional)", key="pide_referencia", max_chars=160,
                       placeholder="Torre, apartamento, portería")
-        st.text_input("Enlace de tu ubicación en Google Maps (opcional)", key="pide_mapa", max_chars=400,
-                      placeholder="https://maps.app.goo.gl/…")
+        st.write("Ubicación exacta (recomendado)")
+        boton_ubicacion(guardada=st.session_state.get("pide_gps"), key="pide_gps", default=None)
+        with st.expander("¿No funciona el botón? Pega un enlace"):
+            st.text_input("Enlace de Google Maps (opcional)", key="pide_mapa", max_chars=400,
+                          placeholder="https://maps.app.goo.gl/…")
     else:
         mesas = list(range(1, conf["mesas"] + 1))
         del_qr = st.query_params.get("mesa", "")
@@ -363,8 +374,12 @@ def tarjeta_pedido(p: dict, restaurante: str):
         st.link_button("💬 WhatsApp", d.enlace_whatsapp(p["celular"], d.mensaje_whatsapp(p, restaurante)), width="stretch")
         st.link_button("📞 Llamar", f"tel:{'+' if len(numero) > 10 else ''}{numero}", width="stretch")
         if dom:
-            st.link_button("🗺️ Abrir en el mapa", p["mapa"] or
-                           "https://www.google.com/maps/search/?api=1&query=" + d.quote(p["direccion"]), width="stretch")
+            google, waze = d.enlaces_mapa(p)
+            exacta = "📍 Ubicación exacta del cliente" if p["mapa"] else "📍 Ubicación según la dirección escrita"
+            st.markdown(f'<div class="mapas"><b>{exacta}</b>'
+                        f'<a href="{html.escape(google)}" target="_blank" rel="noopener">🗺️ Abrir en Google Maps</a>'
+                        f'<a href="{html.escape(waze)}" target="_blank" rel="noopener">🚗 Abrir en Waze</a></div>',
+                        unsafe_allow_html=True)
         if estado in ("nuevo", "preparando"):
             st.selectbox("¿Cuánto se demora? (minutos)", TIEMPOS, key=f"min_{p['id']}", placeholder="Elige el tiempo",
                          index=TIEMPOS.index(p["minutos"]) if p["minutos"] in TIEMPOS else None,

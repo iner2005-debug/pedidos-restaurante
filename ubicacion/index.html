@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:16px/1.4 "Source Sans Pro","Source Sans 3",system-ui,sans-serif}
+button{width:100%;min-height:48px;border:0;border-radius:10px;background:#2563eb;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}button:focus-visible{outline:3px solid #93c5fd;outline-offset:-3px}p{margin:8px 2px 4px}
+</style></head><body>
+<button id="b" type="button">📍 Enviar mi ubicación</button><p id="t" role="status"></p>
+<script>
+// Componente de Streamlit: pide la ubicación al celular solo cuando la persona toca el botón.
+const b=document.getElementById('b'),t=document.getElementById('t'),
+enviar=(type,d)=>parent.postMessage({isStreamlitMessage:true,type,...d},'*'),
+alto=()=>enviar('streamlit:setFrameHeight',{height:document.body.scrollHeight+4}),
+decir=x=>{t.textContent=x;alto()};
+let lista=false;
+const hecho=m=>{lista=true;b.textContent='🔄 Actualizar mi ubicación';decir('✅ Ubicación agregada al pedido'+(m?` (precisión de unos ${m} metros)`:'')+'.')};
+addEventListener('message',e=>{if(e.data?.type!=='streamlit:render')return;
+ if(e.data.theme?.textColor)document.body.style.color=e.data.theme.textColor;
+ const g=e.data.args?.guardada;if(g&&!lista)hecho(g.precision);alto()});
+b.onclick=()=>{
+ if(!navigator.geolocation)return decir('Este celular no comparte la ubicación. Escribe bien la dirección.');
+ b.disabled=true;decir('Acepta el permiso para compartir tu ubicación…');
+ navigator.geolocation.getCurrentPosition(p=>{b.disabled=false;const m=Math.round(p.coords.accuracy||0);hecho(m);
+  enviar('streamlit:setComponentValue',{dataType:'json',value:{lat:p.coords.latitude,lng:p.coords.longitude,precision:m}})},
+ e=>{b.disabled=false;decir(e.code===1?'No diste permiso. Actívalo en los ajustes del navegador o escribe bien la dirección.':'No pudimos leer tu ubicación. Intenta de nuevo o escribe bien la dirección.')},
+ {enableHighAccuracy:true,timeout:15000,maximumAge:0})};
+enviar('streamlit:componentReady',{apiVersion:1});alto();
+</script></body></html>
