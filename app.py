@@ -127,7 +127,7 @@ def pantalla_inicio():
 # =====================================================================
 def verificar_clave(quien: str, correcta: str):
     control = intentos() if quien == "restaurante" else {"fallidos": 0, "bloqueado_hasta": 0.0}
-    escrita = st.session_state.get("clave_escrita", "")
+    escrita = st.session_state.get("clave_escrita", "").strip()  # el celular suele pegar espacios
     st.session_state.clave_escrita = ""
     if not escrita or time.time() < control["bloqueado_hasta"]:
         return
@@ -139,7 +139,8 @@ def verificar_clave(quien: str, correcta: str):
     control["fallidos"] += 1
     if control["fallidos"] >= INTENTOS_MAXIMOS:
         control.update(fallidos=0, bloqueado_hasta=time.time() + MINUTOS_BLOQUEO * 60)
-    poner_mensaje("error", "Clave incorrecta.")
+    poner_mensaje("error", "Clave incorrecta. Revisa mayúsculas y minúsculas."
+                  + (" Debe ser igual a la de Settings → Secrets en Streamlit." if quien == "restaurante" else ""))
 
 
 def cerrar_sesion():
