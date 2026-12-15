@@ -1,6 +1,8 @@
 import base64
+import hashlib
 import hmac
 import html
+import importlib
 import io
 import math
 import struct
@@ -14,12 +16,24 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-import datos as d
+import datos
 
 # =====================================================================
 # Configuración general
 # =====================================================================
 st.set_page_config(page_title="Pedidos del restaurante", page_icon="🍽️", layout="centered")
+
+# Streamlit Cloud actualiza este archivo sin reiniciar, pero deja en memoria el «datos.py» viejo.
+# Con esta huella se vuelve a cargar (y se abre de nuevo la base) cada vez que cambia.
+HUELLA = hashlib.sha256((Path(__file__).parent / "datos.py").read_bytes()).hexdigest()
+
+
+@st.cache_resource(show_spinner=False)
+def cargar_datos(huella: str):
+    return importlib.reload(datos)
+
+
+d = cargar_datos(HUELLA)
 
 INTENTOS_MAXIMOS = 10
 MINUTOS_BLOQUEO = 5
@@ -70,9 +84,13 @@ def secreto(nombre: str) -> str:
 
 
 @st.cache_resource(show_spinner="Abriendo el restaurante…")
-def base() -> d.Datos:
-    """Sin «base_datos» en los Secrets, la app queda como demostración (ver es_demo)."""
+def abrir_base(huella: str):
     return d.Datos(direccion=secreto("base_datos"))
+
+
+def base():
+    """Sin «base_datos» en los Secrets, la app queda como demostración (ver es_demo)."""
+    return abrir_base(HUELLA)
 
 
 def es_demo() -> bool:
