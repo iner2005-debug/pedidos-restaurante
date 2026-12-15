@@ -1,0 +1,11 @@
+# Configuración de seguridad de la app
+[server]
+maxUploadSize = 10            # MB máximos por archivo adjunto (evita archivos gigantes)
+enableXsrfProtection = true
+
+[client]
+showErrorDetails = "none"     # no mostrar detalles técnicos de errores a los usuarios
+toolbarMode = "viewer"        # ocultar opciones de desarrollador del menú
+
+[browser]
+gatherUsageStats = false

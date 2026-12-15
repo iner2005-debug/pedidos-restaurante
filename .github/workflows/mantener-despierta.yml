@@ -1,0 +1,25 @@
+name: Mantener la app despierta
+
+on:
+  schedule:
+    # Cada 6 horas (Streamlit Cloud duerme las apps tras 12 horas sin visitas)
+    - cron: "17 */6 * * *"
+  workflow_dispatch: # permite ejecutarla a mano desde la pestaña Actions
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar navegador
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Visitar y despertar la app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: python scripts/despertar_app.py

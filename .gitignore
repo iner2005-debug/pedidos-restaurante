@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.db
+*.db-*
+# Nunca subir claves a GitHub
+.streamlit/secrets.toml
