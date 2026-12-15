@@ -9,3 +9,11 @@ toolbarMode = "viewer"        # ocultar opciones de desarrollador del menú
 
 [browser]
 gatherUsageStats = false
+
+# Colores de la app
+[theme]
+base = "light"
+primaryColor = "#d9381e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#fff4da"
+textColor = "#2b1a12"

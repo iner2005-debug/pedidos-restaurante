@@ -45,34 +45,61 @@ ESTADOS = {"nuevo": "🆕 Nuevo", "preparando": "👨‍🍳 En preparación", "
            "entregado": "💵 Entregado y cobrado", "cancelado": "❌ Cancelado"}
 CARAS = {"Excelente": "🤩", "Buena": "🙂", "Regular": "😐", "Mala": "😞"}
 MAX_PEDIDOS_ABIERTOS = 5     # que un mismo cliente sigue en su pantalla
+PAGO_ICONOS = {"Efectivo": "💵", "Tarjeta": "💳", "Transferencia": "📲"}
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 # Botón que pide permiso al celular y devuelve {lat, lng, precision}
 memoria = components.declare_component("memoria", path=str(Path(__file__).parent / "memoria"))
 boton_ubicacion = components.declare_component("ubicacion", path=str(Path(__file__).parent / "ubicacion"))
 
-# Las mismas tarjetas de la app de llamado de pacientes
 ESTILOS = """
 <style>
-.tarjeta {
-    border-radius: 16px; padding: 18px 14px; margin-bottom: 10px;
-    background: #f1f5f9; border: 3px solid #e2e8f0; text-align: center;
-}
-.tarjeta.activa { background: #dcfce7; border-color: #16a34a; }
-.tarjeta.ultimo { background: #fee2e2; border-color: #dc2626; }
-.tarjeta .cons { font-size: 1.05rem; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: .05em; }
-.tarjeta .pac { font-size: 1.9rem; font-weight: 800; color: #0f172a; margin: 8px 0; line-height: 1.15; overflow-wrap: anywhere; }
-.tarjeta .info { font-size: 1rem; color: #475569; overflow-wrap: anywhere; }
-.tarjeta .items { color: #0f172a; font-size: 1.05rem; margin: 8px 0; }
-.plato { display: flex; gap: 14px; align-items: center; margin-bottom: 6px; }
-.plato .foto { width: 88px; height: 88px; flex: none; border-radius: 14px; object-fit: cover; background: #f1f5f9;
-    display: flex; align-items: center; justify-content: center; font-size: 2.6rem; }
-.plato b { font-size: 1.15rem; } .plato .desc { opacity: .75; font-size: .95rem; } .plato .precio { font-weight: 800; font-size: 1.15rem; }
-.mapas a { display: block; color: #2563eb !important; text-decoration: underline !important; font-weight: 700;
+@keyframes flota { 50% { transform: translateY(-7px) rotate(4deg); } }
+@keyframes late { 50% { box-shadow: 0 0 0 9px rgba(217,56,30,0); } }
+@keyframes entra { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.portada { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 20px;
+    border-radius: 22px; background: linear-gradient(120deg, #ffc629, #ff8a3d); color: #2b1a12; margin-bottom: 8px; }
+.portada .nombre { font-size: 2rem; font-weight: 800; line-height: 1.08; overflow-wrap: anywhere; }
+.portada .frase { font-size: 1.05rem; margin-top: 4px; }
+.portada .dibujo { font-size: 3.6rem; line-height: 1; animation: flota 3.5s ease-in-out infinite; }
+.plato { display: flex; gap: 14px; align-items: center; }
+.plato .foto { width: 92px; height: 92px; flex: none; border-radius: 18px; object-fit: cover; display: flex;
+    align-items: center; justify-content: center; font-size: 2.9rem; background: #ffe3a3; }
+.plato .foto.c1 { background: #ffd0b0; } .plato .foto.c2 { background: #bfe8f5; } .plato .foto.c3 { background: #ffd1dc; }
+.plato b { font-size: 1.15rem; line-height: 1.2; } .plato .desc { color: #6b5344; font-size: .97rem; }
+.plato .precio { font-weight: 800; font-size: 1.2rem; color: #b92d15; }
+.cuantos { font-size: 1.35rem; font-weight: 800; min-width: 2ch; text-align: center; }
+div[class*="st-key-plato_"] { border-radius: 18px; transition: transform .15s, box-shadow .15s; }
+div[class*="st-key-plato_"]:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(43,26,18,.13); }
+div[class*="st-key-plato_si"] { border: 2px solid #d9381e !important; background: #fff8ea; }
+.stButton button, .stLinkButton a, .stFormSubmitButton button { border-radius: 14px; min-height: 48px; font-weight: 700; transition: transform .1s; }
+.stButton button:active, .stLinkButton a:active { transform: scale(.96); }
+.caja { border-radius: 18px; overflow: hidden; border: 2px solid var(--c); background: var(--f); color: #2b1a12;
+    margin-bottom: 10px; animation: entra .3s ease-out; }
+.caja .arriba { background: var(--c); color: var(--t); padding: 10px 16px; display: flex; justify-content: space-between;
+    gap: 10px; font-weight: 700; flex-wrap: wrap; }
+.caja .cuerpo { padding: 14px 16px; } .caja .grande { font-size: 1.8rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.caja .linea { margin-top: 6px; overflow-wrap: anywhere; } .caja .items { font-size: 1.1rem; margin: 8px 0; }
+.caja .pie { display: flex; justify-content: space-between; gap: 10px; border-top: 1px dashed var(--c); margin-top: 10px; padding-top: 8px; }
+.nuevo { --c: #f5b400; --f: #fff8e0; --t: #2b1a12; } .preparando { --c: #ff8a3d; --f: #fff3ea; --t: #2b1a12; }
+.listo { --c: #15803d; --f: #ecfaf1; --t: #fff; } .entregado { --c: #1d4ed8; --f: #eef4ff; --t: #fff; }
+.cancelado { --c: #6b7280; --f: #f4f5f6; --t: #fff; } .mala { --c: #c62828; --f: #fff0ef; --t: #fff; }
+.pasos { display: flex; margin: 16px 0 4px; } .pasos div { flex: 1; text-align: center; font-size: .86rem; position: relative; color: #7a6355; }
+.pasos i { font-style: normal; display: flex; width: 42px; height: 42px; margin: 0 auto 4px; border-radius: 50%; background: #ece4dc;
+    align-items: center; justify-content: center; font-size: 1.25rem; position: relative; z-index: 1; filter: grayscale(1); }
+.pasos div + div::before { content: ""; position: absolute; top: 19px; right: 50%; width: 100%; height: 5px; background: #ece4dc; }
+.pasos .ya { color: #2b1a12; font-weight: 600; } .pasos .ya i { background: #ffc629; filter: none; } .pasos .ya + .ya::before, .pasos .ya + .va::before { background: #ffc629; }
+.pasos .va { color: #2b1a12; font-weight: 800; } .pasos .va i { background: #d9381e; filter: none; box-shadow: 0 0 0 0 rgba(217,56,30,.5); animation: late 1.6s infinite; }
+.barra { margin: 10px 0; } .barra .nom { display: flex; justify-content: space-between; font-weight: 600; }
+.barra .fondo { height: 14px; border-radius: 8px; background: #f3e9dc; overflow: hidden; margin-top: 4px; } .barra .fondo div { height: 100%; border-radius: 8px; }
+.vivo { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .vivo::before { content: ""; width: 12px; height: 12px;
+    border-radius: 50%; background: #15803d; }
+.mapas a { display: block; color: #1d4ed8 !important; text-decoration: underline !important; font-weight: 700;
     font-size: 1.05rem; padding: 10px 4px; overflow-wrap: anywhere; }
 a.flotante { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000; max-width: 560px; margin: auto;
-    background: #dc2626; color: #fff !important; text-decoration: none !important; font-weight: 700; text-align: center;
-    border-radius: 14px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+    background: #d9381e; color: #fff !important; text-decoration: none !important; font-weight: 800; font-size: 1.1rem;
+    display: flex; justify-content: space-between; border-radius: 16px; padding: 16px 18px; box-shadow: 0 8px 22px rgba(43,26,18,.35); animation: entra .3s; }
 .espacio { height: 70px; }
 </style>
 """
@@ -144,6 +171,21 @@ def ph(n) -> str:
     return d.pesos(n).replace("$", "&#36;")
 
 
+def portada(frase: str = "", dibujo: str = "🍛"):
+    st.markdown(f'<div class="portada"><div><div class="nombre">{html.escape(ajustes()["nombre"])}</div>'
+                f'<div class="frase">{html.escape(frase)}</div></div><div class="dibujo">{dibujo}</div></div>',
+                unsafe_allow_html=True)
+
+
+def barras(filas: list[tuple[str, int, str, str]]):
+    """Barras de colores: (nombre, valor, texto del valor, color)."""
+    mayor = max([f[1] for f in filas] + [1])
+    st.markdown("".join(
+        f'<div class="barra"><div class="nom"><span>{html.escape(nombre)}</span><span>{texto.replace("$", "&#36;")}</span></div>'
+        f'<div class="fondo"><div style="width:{100 * valor / mayor:.1f}%;background:{color}"></div></div></div>'
+        for nombre, valor, texto, color in filas), unsafe_allow_html=True)
+
+
 def ir_a(pantalla: str):
     st.query_params["ver"] = pantalla
 
@@ -152,8 +194,7 @@ def ir_a(pantalla: str):
 # Inicio: dos opciones
 # =====================================================================
 def pantalla_inicio():
-    st.title(f"🍽️ {ajustes()['nombre']}")
-    st.subheader("¿Cómo quieres entrar?")
+    portada("¿Cómo quieres entrar?", "👋")
     st.button("🛒 Entrar como cliente", type="primary", on_click=ir_a, args=("cliente",), width="stretch")
     st.button("👨‍🍳 Entrar como restaurante", on_click=ir_a, args=("restaurante",), width="stretch")
 
@@ -184,8 +225,7 @@ def cerrar_sesion():
 
 
 def pedir_clave(quien: str, correcta: str, titulo: str):
-    st.title(f"🍽️ {ajustes()['nombre']}")
-    st.subheader(titulo)
+    portada(titulo, "🔑")
     mostrar_mensaje()
     if quien == "restaurante" and time.time() < intentos()["bloqueado_hasta"]:
         st.error(f"Demasiados intentos fallidos. Espera {MINUTOS_BLOQUEO} minutos e intenta de nuevo.")
@@ -204,8 +244,32 @@ def carrito() -> dict:
     return {p["id"]: cantidades[p["id"]] for p in menu() if p["disponible"] and cantidades.get(p["id"])}
 
 
-def cambiar_cantidad(pid: str):
-    st.session_state.setdefault("carrito", {})[pid] = int(st.session_state[f"cant_{pid}"] or 0)
+def sumar(pid: str, cambio: int):
+    cantidades = st.session_state.setdefault("carrito", {})
+    cantidades[pid] = max(0, min(d.MAX_CANTIDAD, cantidades.get(pid, 0) + cambio))
+
+
+def controles_cantidad(p: dict, n: int, lugar: str):
+    """Agregar, o menos / cantidad / más cuando ya está en el pedido."""
+    if not n:
+        st.button("➕ Agregar", key=f"mas_{lugar}_{p['id']}", on_click=sumar, args=(p["id"], 1), width="stretch")
+        return
+    with st.container(horizontal=True, horizontal_alignment="center", vertical_alignment="center"):
+        st.button("−", key=f"menos_{lugar}_{p['id']}", help="Quitar uno", on_click=sumar, args=(p["id"], -1))
+        st.markdown(f'<div class="cuantos">{n}</div>', unsafe_allow_html=True, width="content")
+        st.button("＋", key=f"mas_{lugar}_{p['id']}", help="Agregar otro", type="primary", on_click=sumar, args=(p["id"], 1))
+
+
+def tarjeta_plato(p: dict, n: int):
+    categoria = p["categoria"]
+    foto = foto_web(p["id"], p["foto_v"]) if p["foto_v"] else ""
+    imagen = (f'<img class="foto" alt="" src="{foto}">' if foto else
+              f'<div class="foto c{d.CATEGORIAS.index(categoria)}">{ICONOS[categoria]}</div>')
+    with st.container(border=True, key=f"plato_{'si' if n else 'no'}_{p['id']}"):
+        st.markdown(f'<div class="plato">{imagen}<div><b>{html.escape(p["nombre"])}</b>'
+                    f'<div class="desc">{html.escape(p["descripcion"])}</div>'
+                    f'<div class="precio">{ph(p["precio"])}</div></div></div>', unsafe_allow_html=True)
+        controles_cantidad(p, n, "menu")
 
 
 def enviar_pedido(total: int):
@@ -224,8 +288,6 @@ def enviar_pedido(total: int):
         poner_mensaje("error", str(e))
         return
     s.carrito = {}
-    for clave in [k for k in s.keys() if k.startswith("cant_")]:
-        s[clave] = 0
     s.pide_nota = ""
     s.recien_enviado = True
     guardar_abiertos(pedidos_abiertos() + [oid])
@@ -276,31 +338,36 @@ def seguimiento(oid: str):
     if not p:
         cerrar_pedido(oid)
         return
-    dom = p["modo"] == "domicilio"
-    texto, clase = {
-        "nuevo": ("Recibido", "activa"), "preparando": ("En preparación", "activa"),
-        "listo": ("¡Listo, va en camino!" if dom else "¡Listo!", "activa"),
-        "entregado": ("¡Gracias!" if p["calificacion"] else "Pedido recibido" if p["recibido"] else "¿Ya lo recibiste?",
-                      "activa"), "cancelado": ("Cancelado", "ultimo"),
-    }[p["estado"]]
-    if p["estado"] in ("nuevo", "preparando"):
-        espera = (f"{'Llega' if dom else 'Listo'} en unos {p['minutos']} minutos, hacia las {d.hora(p['listo_a'])}"
-                  if p["minutos"] else "Aquí verás cuánto se demora.")
+    dom, estado = p["modo"] == "domicilio", p["estado"]
+    texto = {"nuevo": "¡Recibimos tu pedido!", "preparando": "Lo estamos preparando",
+             "listo": "¡Va en camino!" if dom else "¡Está listo!", "cancelado": "Pedido cancelado",
+             "entregado": "¡Gracias!" if p["calificacion"] else "¿Cómo te fue?" if p["recibido"] else "¿Ya lo recibiste?"}[estado]
+    if estado in ("nuevo", "preparando"):
+        espera = (f"⏱️ {'Llega' if dom else 'Listo'} en unos {p['minutos']} minutos, hacia las {d.hora(p['listo_a'])}"
+                  if p["minutos"] else "⏱️ Aquí verás cuánto se demora.")
+    elif estado == "entregado":
+        espera = ("Tu opinión ya le llegó al restaurante." if p["calificacion"] else
+                  "Cuéntanos cómo fue tu experiencia." if p["recibido"] else "El restaurante marcó tu pedido como entregado.")
     else:
-        espera = {"entregado": "Tu opinión ya le llegó al restaurante." if p["calificacion"] else
-                  "Cuéntanos cómo te fue." if p["recibido"] else "El restaurante marcó tu pedido como entregado.",
-                  }.get(p["estado"], f"Te contactamos al {html.escape(p['celular'])}")
-    donde = "Domicilio: " + html.escape(p["direccion"]) if dom else f"Mesa {p['mesa']}"
-    st.markdown(f'<div class="tarjeta {clase}"><div class="cons">Tu pedido {p["codigo"]}</div>'
-                f'<div class="pac">{texto}</div><div class="info"><b>{espera}</b></div>'
-                f'<div class="info">{donde}, total {ph(p["total"])}</div></div>', unsafe_allow_html=True)
+        espera = f"Te contactamos al {html.escape(p['celular'])}"
+    pasos = ""
+    if estado != "cancelado":
+        etapas = [("📝", "Recibido"), ("👨‍🍳", "En cocina"), ("🛵", "En camino") if dom else ("🔔", "Listo"), ("😋", "Entregado")]
+        va = ("nuevo", "preparando", "listo", "entregado").index(estado) + bool(p["recibido"] and estado == "entregado")
+        pasos = '<div class="pasos">' + "".join(
+            f'<div class="{"ya" if i < va else "va" if i == va else ""}"><i>{icono}</i>{nombre}</div>'
+            for i, (icono, nombre) in enumerate(etapas)) + "</div>"
+    donde = "📍 " + html.escape(p["direccion"]) if dom else f"🪑 Mesa {p['mesa']}"
+    st.markdown(f'<div class="caja {estado}"><div class="arriba"><span>Pedido {p["codigo"]}</span><span>{ph(p["total"])}</span></div>'
+                f'<div class="cuerpo"><div class="grande">{texto}</div><div class="linea"><b>{espera}</b></div>{pasos}'
+                f'<div class="pie"><span>{donde}</span></div></div></div>', unsafe_allow_html=True)
     if p["estado"] == "entregado" and not p["recibido"]:
         st.button("✅ Sí, recibido", key=f"rec_{oid}", type="primary", on_click=confirmar_recibido, args=(oid,),
                   width="stretch")
         st.caption("Tócalo solo cuando tengas tu pedido.")
     elif p["estado"] == "entregado" and not p["calificacion"]:
         with st.form(f"opinion_{oid}"):
-            opinion = st.radio("¿Cómo fue tu experiencia?", list(d.OPINIONES), index=None, key=f"cal_{oid}",
+            opinion = st.pills("¿Cómo fue tu experiencia?", list(d.OPINIONES), key=f"cal_{oid}",
                                format_func=lambda o: f"{CARAS[o]} {o}")
             comentario = st.text_area("Cuéntanos más (opcional)", key=f"com_{oid}", max_chars=300)
             enviar = st.form_submit_button("📨 Enviar opinión", type="primary")
@@ -323,13 +390,12 @@ def pantalla_cliente():
         pedir_clave("cliente", conf["clave_cliente"], "Ingresa para ver el menú")
         return
 
-    st.title(f"🍽️ {conf['nombre']}")
-    if conf["frase"]:
-        st.write(conf["frase"])
+    portada(conf["frase"])
     if es_demo():
         st.caption("Versión de demostración. Usa un nombre, celular y dirección inventados.")
     if st.session_state.pop("recien_enviado", False):
-        st.success("Pedido enviado. Aquí verás cuánto se demora; si cierras la página, vuelve a entrar y seguirá aquí.")
+        st.balloons()
+        st.success("¡Pedido enviado! Aquí verás cómo avanza. Si cierras la página, vuelve a entrar y seguirá aquí.")
     mostrar_mensaje()
     recordar_pedidos()
     for oid in pedidos_abiertos():
@@ -339,48 +405,45 @@ def pantalla_cliente():
     if not disponibles:
         st.info("El menú todavía está vacío. Vuelve a mirar en un rato.")
         return
-    for categoria in d.CATEGORIAS:
-        platos = [p for p in disponibles if p["categoria"] == categoria]
-        if platos:
-            st.subheader(f"{ICONOS[categoria]} {categoria}")
-        for p in platos:
-            with st.container(border=True):
-                foto = foto_web(p["id"], p["foto_v"]) if p["foto_v"] else ""
-                imagen = f'<img class="foto" alt="" src="{foto}">' if foto else f'<div class="foto">{ICONOS[categoria]}</div>'
-                st.markdown(f'<div class="plato">{imagen}<div><b>{html.escape(p["nombre"])}</b>'
-                            f'<div class="desc">{html.escape(p["descripcion"])}</div>'
-                            f'<div class="precio">{ph(p["precio"])}</div></div></div>', unsafe_allow_html=True)
-                clave = f"cant_{p['id']}"
-                if clave not in st.session_state:
-                    st.session_state[clave] = st.session_state.get("carrito", {}).get(p["id"], 0)
-                st.number_input("Cantidad", min_value=0, max_value=d.MAX_CANTIDAD, step=1, key=clave,
-                                on_change=cambiar_cantidad, args=(p["id"],))
-
     elegido = carrito()
+    hay = [c for c in d.CATEGORIAS if any(p["categoria"] == c for p in disponibles)]
+    st.subheader("¿Qué se te antoja?")
+    ver = st.pills("Categoría", ["Todo"] + hay, default="Todo", key="categoria", label_visibility="collapsed",
+                   format_func=lambda c: f"{ICONOS.get(c, '🍽️')} {c}")
+    for categoria in [ver] if ver in hay else hay:
+        st.markdown(f"#### {ICONOS[categoria]} {categoria}")
+        for p in disponibles:
+            if p["categoria"] == categoria:
+                tarjeta_plato(p, elegido.get(p["id"], 0))
     if not elegido:
-        st.info("Pon la cantidad de lo que quieras pedir.")
+        st.info("👆 Toca «Agregar» en lo que quieras pedir.")
         return
-    precios = {p["id"]: p for p in disponibles}
+    finalizar_pedido(conf, {p["id"]: p for p in disponibles}, elegido)
+
+
+def finalizar_pedido(conf: dict, precios: dict, elegido: dict):
     subtotal = sum(int(precios[i]["precio"]) * n for i, n in elegido.items())
     unidades = sum(elegido.values())
 
     st.divider()
     st.subheader("🛒 Tu pedido", anchor="tu-pedido")
     for i, n in elegido.items():
-        st.markdown(f"<div><b>{n} ×</b> {html.escape(precios[i]['nombre'])}: {ph(int(precios[i]['precio']) * n)}</div>",
-                    unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(f'<div class="barra"><div class="nom"><span>{html.escape(precios[i]["nombre"])}</span>'
+                        f'<span>{ph(int(precios[i]["precio"]) * n)}</span></div></div>', unsafe_allow_html=True)
+            controles_cantidad(precios[i], n, "pedido")
 
     domicilio = False
+    st.markdown("#### 1. ¿Dónde lo quieres?")
     if conf["recibe_domicilios"]:
         domicilio = st.radio("¿Dónde lo quieres?", ["🪑 En la mesa", "🛵 A domicilio"], key="pide_modo",
-                             horizontal=True) == "🛵 A domicilio"
+                             horizontal=True, label_visibility="collapsed") == "🛵 A domicilio"
     if domicilio:
         st.text_input("Dirección y barrio", key="pide_direccion", max_chars=160)
+        boton_ubicacion(guardada=st.session_state.get("pide_gps"), key="pide_gps", default=None)
         st.text_input("Cómo llegar (opcional)", key="pide_referencia", max_chars=160,
                       placeholder="Torre, apartamento, portería")
-        st.write("Ubicación exacta (recomendado)")
-        boton_ubicacion(guardada=st.session_state.get("pide_gps"), key="pide_gps", default=None)
-        with st.expander("¿No funciona el botón? Pega un enlace"):
+        with st.expander("¿No funciona el botón de ubicación? Pega un enlace"):
             st.text_input("Enlace de Google Maps (opcional)", key="pide_mapa", max_chars=400,
                           placeholder="https://maps.app.goo.gl/…")
     else:
@@ -388,18 +451,21 @@ def pantalla_cliente():
         del_qr = st.query_params.get("mesa", "")
         st.selectbox("Mesa", mesas, key="pide_mesa", placeholder="Elige tu mesa",
                      index=int(del_qr) - 1 if del_qr.isdecimal() and int(del_qr) in mesas else None)
+    st.markdown("#### 2. ¿Quién recibe?")
     st.text_input("Tu nombre", key="pide_nombre", max_chars=60)
     st.text_input("Celular", key="pide_celular", max_chars=20)
-    st.selectbox("Forma de pago", d.PAGOS, key="pide_pago")
+    st.markdown("#### 3. ¿Cómo pagas?")
+    st.radio("Forma de pago", d.PAGOS, key="pide_pago", horizontal=True, label_visibility="collapsed",
+             format_func=lambda x: f"{PAGO_ICONOS[x]} {x}")
     st.text_area("Nota para la cocina (opcional)", key="pide_nota", max_chars=300,
                  placeholder="Sin cebolla, término medio…")
     total = subtotal + (conf["domicilio"] if domicilio else 0)
     if domicilio:
         st.caption(f"Incluye domicilio: {d.pesos(conf['domicilio'])}")
-    st.metric("Total", d.pesos(total))
-    st.button("📨 Enviar pedido", type="primary", on_click=enviar_pedido, args=(total,), width="stretch")
-    st.markdown(f'<div class="espacio"></div><a class="flotante" href="#tu-pedido" target="_self">🛒 Ver pedido ({unidades}): '
-                f'{ph(subtotal)}</a>', unsafe_allow_html=True)
+    st.button(f"📨 Enviar pedido por {d.pesos(total)}", key="enviar_pedido", type="primary", on_click=enviar_pedido,
+              args=(total,), width="stretch")
+    st.markdown(f'<div class="espacio"></div><a class="flotante" href="#tu-pedido" target="_self"><span>🛒 Ver pedido ({unidades})</span>'
+                f'<span>{ph(subtotal)}</span></a>', unsafe_allow_html=True)
 
 
 # =====================================================================
@@ -432,34 +498,36 @@ def poner_minutos(oid: str):
 
 def tarjeta_pedido(p: dict, restaurante: str):
     dom, estado = p["modo"] == "domicilio", p["estado"]
-    clase = {"nuevo": "ultimo", "preparando": "activa", "listo": "activa"}.get(estado, "")
     items = "<br>".join(f"<b>{i['cantidad']} ×</b> {html.escape(i['nombre'])}" for i in p["items"])
-    nota = f'<div class="info"><b>Nota:</b> {html.escape(p["nota"])}</div>' if p["nota"] else ""
+    nota = f'<div class="linea">📝 <b>{html.escape(p["nota"])}</b></div>' if p["nota"] else ""
     lugar = ""
     if dom:
         lugar = html.escape(p["direccion"] + (". " + p["referencia"] if p["referencia"] else ""))
-        lugar = f'<div class="info">📍 {lugar}</div>'
+        lugar = f'<div class="linea">📍 {lugar}</div>'
     espera = ""
     if estado == "entregado":
         espera = (f"✅ El cliente confirmó que lo recibió a las {d.hora(p['recibido'])}" if p["recibido"]
                   else "⏳ Falta que el cliente confirme que lo recibió")
-        espera = f'<div class="info">{espera}</div>'
+        espera = f'<div class="linea">{espera}</div>'
         if p["calificacion"]:
-            espera += (f'<div class="info"><b>{CARAS[p["calificacion"]]} {p["calificacion"]}</b>'
+            espera += (f'<div class="linea"><b>{CARAS[p["calificacion"]]} {p["calificacion"]}</b>'
                        f'{": " + html.escape(p["comentario"]) if p["comentario"] else ""}</div>')
     if p["minutos"] and estado in ("nuevo", "preparando"):
-        espera = f'<div class="info">⏱️ {p["minutos"]} min, hacia las {d.hora(p["listo_a"])}</div>'
+        espera = f'<div class="linea">⏱️ {p["minutos"]} min, hacia las {d.hora(p["listo_a"])}</div>'
     with st.container(border=True):
+        minutos = max(0, (d.ahora_ms() - int(p["creado"])) // 60_000)
+        hace = f"hace {minutos} min" if estado in d.ACTIVOS and minutos < 180 else d.hora(p["creado"])
         st.markdown(
-            f'<div class="tarjeta {clase}"><div class="cons">{ESTADOS[estado]}</div>'
-            f'<div class="pac">{"Domicilio" if dom else "Mesa " + str(p["mesa"])}</div>'
-            f'<div class="items">{items}</div>{nota}{lugar}'
-            f'<div class="info">👤 {html.escape(p["nombre"])}, {html.escape(p["celular"])}</div>'
-            f'<div class="info">Pedido {p["codigo"]}, {d.hora(p["creado"])}</div>{espera}'
-            f'<div class="info"><b>{ph(p["total"])}</b>, {p["pago"]}</div></div>', unsafe_allow_html=True)
+            f'<div class="caja {estado}"><div class="arriba"><span>{ESTADOS[estado]}</span><span>{hace}</span></div>'
+            f'<div class="cuerpo"><div class="grande">{"🛵 Domicilio" if dom else "🪑 Mesa " + str(p["mesa"])}</div>'
+            f'<div class="items">{items}</div>{nota}{lugar}{espera}'
+            f'<div class="linea">👤 {html.escape(p["nombre"])}, {html.escape(p["celular"])}</div>'
+            f'<div class="pie"><span>Pedido {p["codigo"]}</span><span><b>{ph(p["total"])}</b>, {p["pago"]}</span></div></div></div>',
+            unsafe_allow_html=True)
         numero = d.celular_internacional(p["celular"])
-        st.link_button("💬 WhatsApp", d.enlace_whatsapp(p["celular"], d.mensaje_whatsapp(p, restaurante)), width="stretch")
-        st.link_button("📞 Llamar", f"tel:{'+' if len(numero) > 10 else ''}{numero}", width="stretch")
+        with st.container(horizontal=True):
+            st.link_button("💬 WhatsApp", d.enlace_whatsapp(p["celular"], d.mensaje_whatsapp(p, restaurante)), width="stretch")
+            st.link_button("📞 Llamar", f"tel:{'+' if len(numero) > 10 else ''}{numero}", width="stretch")
         if dom:
             google, waze = d.enlaces_mapa(p)
             exacta = "📍 Ubicación exacta del cliente" if p["mapa"] else "📍 Ubicación según la dirección escrita"
@@ -468,9 +536,8 @@ def tarjeta_pedido(p: dict, restaurante: str):
                         f'<a href="{html.escape(waze)}" target="_blank" rel="noopener">🚗 Abrir en Waze</a></div>',
                         unsafe_allow_html=True)
         if estado in ("nuevo", "preparando"):
-            st.selectbox("¿Cuánto se demora? (minutos)", TIEMPOS, key=f"min_{p['id']}", placeholder="Elige el tiempo",
-                         index=TIEMPOS.index(p["minutos"]) if p["minutos"] in TIEMPOS else None,
-                         on_change=poner_minutos, args=(p["id"],))
+            st.pills("⏱️ ¿Cuántos minutos se demora?", TIEMPOS, key=f"min_{p['id']}",
+                     default=p["minutos"] if p["minutos"] in TIEMPOS else None, on_change=poner_minutos, args=(p["id"],))
         siguiente = {"nuevo": ("preparando", "👨‍🍳 Empezar a preparar"), "preparando": ("listo", "✅ Marcar listo"),
                      "listo": ("entregado", "💵 Entregado y cobrado")}.get(estado, ("preparando", "↩️ Reabrir"))
         st.button(siguiente[1], key=f"sig_{p['id']}_{estado}", type="primary" if estado in d.ACTIVOS else "secondary",
@@ -499,21 +566,21 @@ def vista_opiniones():
         st.info("Aún no hay opiniones. Llegan cuando el cliente confirma que recibió su pedido y califica.")
         return
     buenas = o["cuenta"]["Excelente"] + o["cuenta"]["Buena"]
-    st.markdown(f'<div class="tarjeta {"activa" if buenas * 2 >= total else "ultimo"}"><div class="cons">Clientes contentos</div>'
-                f'<div class="pac">{round(100 * buenas / total)} %</div>'
-                f'<div class="info">{buenas} de {total} {"opinión" if total == 1 else "opiniones"} entre buena y excelente</div></div>',
+    st.markdown(f'<div class="caja {"listo" if buenas * 2 >= total else "mala"}"><div class="arriba"><span>⭐ Clientes contentos</span></div>'
+                f'<div class="cuerpo"><div class="grande">{round(100 * buenas / total)} %</div>'
+                f'<div class="linea">{buenas} de {total} {"opinión" if total == 1 else "opiniones"} entre buena y excelente</div></div></div>',
                 unsafe_allow_html=True)
-    for columna, (opinion, n) in zip(st.columns(4), o["cuenta"].items()):
-        columna.metric(f"{CARAS[opinion]} {opinion}", n)
+    barras([(f"{CARAS[opinion]} {opinion}", n, str(n), color)
+            for (opinion, n), color in zip(o["cuenta"].items(), ("#15803d", "#65a30d", "#f5b400", "#c62828"))])
     restaurante = ajustes()["nombre"]
     for p in o["lista"]:
-        clase = {"Mala": "ultimo", "Regular": ""}.get(p["calificacion"], "activa")
+        clase = {"Mala": "mala", "Regular": "nuevo"}.get(p["calificacion"], "listo")
         cuando = d.fecha_local(p["calificado"])
         comentario = f'<div class="items">“{html.escape(p["comentario"])}”</div>' if p["comentario"] else ""
         with st.container(border=True):
-            st.markdown(f'<div class="tarjeta {clase}"><div class="pac">{CARAS[p["calificacion"]]} {p["calificacion"]}</div>'
-                        f'{comentario}<div class="info">👤 {html.escape(p["nombre"])}, pedido {p["codigo"]}</div>'
-                        f'<div class="info">{cuando.day} {MESES[cuando.month - 1]}, {d.hora(p["calificado"])}</div></div>',
+            st.markdown(f'<div class="caja {clase}"><div class="arriba"><span>{CARAS[p["calificacion"]]} {p["calificacion"]}</span>'
+                        f'<span>{cuando.day} {MESES[cuando.month - 1]}, {d.hora(p["calificado"])}</span></div><div class="cuerpo">'
+                        f'{comentario}<div class="linea">👤 {html.escape(p["nombre"])}, pedido {p["codigo"]}</div></div></div>',
                         unsafe_allow_html=True)
             if p["calificacion"] in ("Mala", "Regular"):
                 st.link_button("💬 Escribirle al cliente", d.enlace_whatsapp(
@@ -533,6 +600,7 @@ def vista_pedidos():
         st.warning("🔔 ¡Llegó un pedido nuevo!")
         st.audio(sonido_aviso(), format="audio/wav", autoplay=True)
     avisar_opiniones()
+    st.markdown(f'<div class="vivo">En vivo, actualizado a las {d.hora(d.ahora_ms())}</div>', unsafe_allow_html=True)
     m1, m2, m3 = st.columns(3)
     m1.metric("🆕 Nuevos", len(ids))
     m2.metric("👨‍🍳 En preparación", sum(p["estado"] == "preparando" for p in activos))
@@ -549,11 +617,11 @@ def vista_caja():
     dia = st.date_input("Día", value=d.hoy(), max_value=d.hoy(), format="DD/MM/YYYY", key="dia_caja") or d.hoy()
     c = base().caja(dia)
     n, es_hoy = len(c["ventas"]), dia == d.hoy()
-    st.markdown(f'<div class="tarjeta activa"><div class="cons">{"Venta de hoy" if es_hoy else "Venta del día"}</div>'
-                f'<div class="pac">{ph(c["total"])}</div><div class="info">{n} {"venta" if n == 1 else "ventas"}'
-                f'{", promedio " + ph(c["total"] / n) if n else ""}</div></div>', unsafe_allow_html=True)
-    for columna, (pago, total), icono in zip(st.columns(3), c["pagos"].items(), ("💵", "💳", "📲")):
-        columna.metric(f"{icono} {pago}", d.pesos(total))
+    st.markdown(f'<div class="caja listo"><div class="arriba"><span>💰 {"Venta de hoy" if es_hoy else "Venta del día"}</span></div>'
+                f'<div class="cuerpo"><div class="grande">{ph(c["total"])}</div><div class="linea">{n} {"venta" if n == 1 else "ventas"}'
+                f'{", promedio " + ph(c["total"] / n) if n else ""}</div></div></div>', unsafe_allow_html=True)
+    barras([(f"{PAGO_ICONOS[pago]} {pago}", total, d.pesos(total), color)
+            for (pago, total), color in zip(c["pagos"].items(), ("#15803d", "#1d4ed8", "#d9381e"))])
     if c["domicilios"]:
         st.caption(f"Incluye domicilios por {d.pesos(c['domicilios'])}.")
     if es_hoy and c["abiertos"]:
@@ -594,16 +662,18 @@ def vista_estadisticas():
     if not any(t for _, t, _ in e["barras"]):
         st.info("Aún no hay ventas para mostrar. Aparecen cuando marques pedidos como «Entregado y cobrado».")
         return
-    tabla = pd.DataFrame([{"Fecha": nombre_periodo(dia, periodo), "Venta": t, "Pedidos": n, "Total": d.pesos(t)}
-                          for dia, t, n in e["barras"]])
+    ultimo = e["barras"][-1][0]
+    tabla = pd.DataFrame([{"Fecha": nombre_periodo(dia, periodo), "Venta": t, "Pedidos": n, "Total": d.pesos(t),
+                           "Cual": "actual" if dia == ultimo else "anterior"} for dia, t, n in e["barras"]])
     st.altair_chart(
-        alt.Chart(tabla).mark_bar(color="#dc2626", cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+        alt.Chart(tabla).mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5).encode(
             x=alt.X("Fecha:N", sort=None, title=None),
             y=alt.Y("Venta:Q", title=None, axis=alt.Axis(format="~s")),
+            color=alt.Color("Cual:N", legend=None, scale=alt.Scale(domain=["actual", "anterior"], range=["#d9381e", "#ffb34d"])),
             tooltip=["Fecha:N", "Total:N", "Pedidos:Q"]).properties(height=280))
     st.subheader("🏆 Lo más vendido")
-    st.dataframe(pd.DataFrame([{"Producto": n, "Unidades": u, "Venta": d.pesos(t)} for n, u, t in e["top"]]),
-                 hide_index=True, width="stretch")
+    barras([(n, u, f"{u} {'unidad' if u == 1 else 'unidades'}, {d.pesos(t)}", "#d9381e" if i == 0 else "#ffb34d")
+            for i, (n, u, t) in enumerate(e["top"])])
     with st.expander("Ver todas las cifras"):
         st.dataframe(tabla[["Fecha", "Pedidos", "Total"]].iloc[::-1], hide_index=True, width="stretch")
 
@@ -732,16 +802,16 @@ def pantalla_restaurante():
         st.error("En Streamlit Cloud entra a Settings → Secrets y escribe «clave_restaurante» con 8 caracteres o más.")
         return
     if st.session_state.get("entro_restaurante") != clave:
-        pedir_clave("restaurante", clave, "🔒 Ingreso del restaurante")
+        pedir_clave("restaurante", clave, "Ingreso del restaurante")
         return
     vistas = {"🧾 Pedidos": vista_pedidos, "💰 Caja": vista_caja, "📊 Estadísticas": vista_estadisticas,
               "⭐ Opiniones": vista_opiniones,
               "🍛 Platos y bebidas": vista_menu, "⚙️ Ajustes": vista_ajustes}
-    st.title(f"🍽️ {ajustes()['nombre']}")
+    portada("Panel del restaurante", "👨‍🍳")
     if es_demo():
         st.info("Versión de demostración: puedes probar todo con tranquilidad. Los datos son de ejemplo y se borran cada cierto tiempo.")
     mostrar_mensaje()
-    vista = st.selectbox("Sección", list(vistas), key="vista")
+    vista = st.pills("Sección", list(vistas), default="🧾 Pedidos", key="vista", label_visibility="collapsed") or "🧾 Pedidos"
     st.divider()
     vistas[vista]()
     st.divider()
