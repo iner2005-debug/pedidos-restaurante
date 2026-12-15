@@ -34,6 +34,10 @@ Nunca escribas esas claves en GitHub.
 
 La tarea `.github/workflows/mantener-despierta.yml` visita la app cada 6 horas. Para activarla, crea en GitHub la variable `APP_URL` con la dirección de tu app, en **Settings → Secrets and variables → Actions → Variables**.
 
+## Versión de demostración
+
+Mientras no haya `base_datos` en los Secrets, la app funciona como demostración: no deja eliminar platos ni poner clave a los clientes, limita cuántos platos y pedidos se crean, y tiene un botón para dejar todo como nuevo. Al conectar la base de datos se activan todas las funciones.
+
 ## Cómo funciona
 
 - El cliente pone cantidades, escoge mesa o domicilio y deja su celular. Luego ve el estado y la demora de su pedido.

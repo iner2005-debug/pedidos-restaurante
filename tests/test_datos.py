@@ -47,6 +47,17 @@ class Pruebas(unittest.TestCase):
             with self.assertRaises(d.ErrorDatos, msg=str(malo)):
                 self.pedir(**malo)
 
+    def test_restaurar(self):
+        self.pedir()
+        self.b.guardar_producto(self.p["id"], "Otro", "", 1, "Bebidas")
+        self.b.guardar_ajustes(nombre="Otro", clave_cliente="x")
+        self.b.restaurar_ejemplo()
+        self.assertEqual((self.b.productos()[0]["nombre"], self.b.ajustes()["nombre"], self.b.pedidos()),
+                         (self.p["nombre"], "Mi restaurante", []))
+        self.b.permanente = True
+        with self.assertRaises(d.ErrorDatos):
+            self.b.restaurar_ejemplo()
+
     def test_agotado(self):
         self.b.cambiar_disponible(self.p["id"], False)
         with self.assertRaises(d.ErrorDatos):

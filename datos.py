@@ -103,11 +103,21 @@ class Datos:
             for sentencia in TABLAS:
                 self._hacer([(sentencia, ())])
             if not self._leer("SELECT 1 AS x FROM ajustes WHERE clave='nombre'"):
-                self._hacer([("INSERT INTO ajustes VALUES (?, ?) ON CONFLICT DO NOTHING", (k, v))
-                             for k, v in INICIALES.items()] +
-                            [("INSERT INTO productos (id, orden, nombre, descripcion, precio, categoria)"
-                              " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", (f"ejemplo{i}", i, *e))
-                             for i, e in enumerate(EJEMPLOS)])
+                self._hacer(self._ejemplo())
+
+    @staticmethod
+    def _ejemplo() -> list:
+        return ([("INSERT INTO ajustes VALUES (?, ?) ON CONFLICT DO NOTHING", (k, v)) for k, v in INICIALES.items()] +
+                [("INSERT INTO productos (id, orden, nombre, descripcion, precio, categoria)"
+                  " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", (f"ejemplo{i}", i, *e))
+                 for i, e in enumerate(EJEMPLOS)])
+
+    def restaurar_ejemplo(self):
+        """Deja la demostración como nueva. Nunca funciona con la base de datos real."""
+        if self.permanente:
+            raise ErrorDatos("Solo se puede restaurar la versión de demostración.")
+        self._hacer([(f"DELETE FROM {t}", ()) for t in ("pedido_items", "pedidos", "productos", "ajustes")] +
+                    self._ejemplo())
 
     # ---------- conexión ----------
     def _conexion(self):

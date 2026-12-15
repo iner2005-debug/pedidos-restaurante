@@ -21,6 +21,8 @@ st.set_page_config(page_title="Pedidos del restaurante", page_icon="🍽️", la
 
 INTENTOS_MAXIMOS = 10
 MINUTOS_BLOQUEO = 5
+DEMO_MAX_PLATOS = 40
+DEMO_MAX_PEDIDOS = 60   # activos a la vez
 TIEMPOS = [10, 15, 20, 30, 45, 60, 90]
 ICONOS = {"Entradas": "🥟", "Platos fuertes": "🍛", "Bebidas": "🥤", "Postres": "🍮"}
 ESTADOS = {"nuevo": "🆕 Nuevo", "preparando": "👨‍🍳 En preparación", "listo": "✅ Listo",
@@ -62,7 +64,13 @@ def secreto(nombre: str) -> str:
 
 @st.cache_resource(show_spinner="Abriendo el restaurante…")
 def base() -> d.Datos:
+    """Sin «base_datos» en los Secrets, la app queda como demostración (ver es_demo)."""
     return d.Datos(direccion=secreto("base_datos"))
+
+
+def es_demo() -> bool:
+    """Demostración: no deja eliminar platos ni poner clave a los clientes, y tiene topes."""
+    return not base().permanente
 
 
 @st.cache_resource
@@ -174,6 +182,9 @@ def cambiar_cantidad(pid: str):
 
 def enviar_pedido(total: int):
     s = st.session_state
+    if es_demo() and len(base().pedidos(activos=True)) >= DEMO_MAX_PEDIDOS:
+        poner_mensaje("warning", "La demostración tiene muchos pedidos abiertos. Termina algunos desde el restaurante.")
+        return
     modo = "domicilio" if s.get("pide_modo") == "🛵 A domicilio" else "mesa"
     try:
         oid = base().crear_pedido(
@@ -227,6 +238,8 @@ def pantalla_cliente():
     st.title(f"🍽️ {conf['nombre']}")
     if conf["frase"]:
         st.write(conf["frase"])
+    if es_demo():
+        st.caption("Versión de demostración. Usa un nombre, celular y dirección inventados.")
     if st.session_state.pop("recien_enviado", False):
         st.success("Pedido enviado. Deja esta página abierta para ver cuánto se demora.")
     mostrar_mensaje()
@@ -497,8 +510,11 @@ def borrar_producto(pid: str):
 
 
 def vista_menu():
-    with st.expander("➕ Agregar plato o bebida"):
-        formulario_producto(None)
+    if es_demo() and len(menu()) >= DEMO_MAX_PLATOS:
+        st.info(f"La demostración permite hasta {DEMO_MAX_PLATOS} platos y bebidas.")
+    else:
+        with st.expander("➕ Agregar plato o bebida"):
+            formulario_producto(None)
     for categoria in d.CATEGORIAS:
         platos = [p for p in menu() if p["categoria"] == categoria]
         if platos:
@@ -509,8 +525,9 @@ def vista_menu():
                 st.button("🚫 Marcar agotado" if p["disponible"] else "✅ Volver a mostrar", key=f"disp_{p['id']}",
                           on_click=cambiar_disponible, args=(p["id"], not p["disponible"]), width="stretch")
                 formulario_producto(p)
-                with st.popover("🗑️ Eliminar"):
-                    st.button("Sí, eliminar", key=f"del_{p['id']}", on_click=borrar_producto, args=(p["id"],))
+                if not es_demo():
+                    with st.popover("🗑️ Eliminar"):
+                        st.button("Sí, eliminar", key=f"del_{p['id']}", on_click=borrar_producto, args=(p["id"],))
 
 
 def direccion_app() -> str:
@@ -541,8 +558,10 @@ def vista_ajustes():
         mesas = st.number_input("Número de mesas", min_value=1, max_value=300, value=conf["mesas"])
         recibe = st.checkbox("Recibimos domicilios", value=conf["recibe_domicilios"])
         envio = st.number_input("Costo del domicilio", min_value=0, step=500, value=conf["domicilio"])
-        clave = st.text_input("Clave para clientes (opcional)", value=conf["clave_cliente"], max_chars=40,
-                              help="Vacía: el cliente entra directo con el enlace o el QR.")
+        clave = ""
+        if not es_demo():
+            clave = st.text_input("Clave para clientes (opcional)", value=conf["clave_cliente"], max_chars=40,
+                                  help="Vacía: el cliente entra directo con el enlace o el QR.")
         if st.form_submit_button("💾 Guardar", type="primary"):
             try:
                 base().guardar_ajustes(nombre=nombre, frase=frase, mesas=int(mesas), recibe_domicilios=recibe,
@@ -553,6 +572,14 @@ def vista_ajustes():
             refrescar_menu()
             poner_mensaje("success", "Guardado.")
             st.rerun()
+
+
+def restaurar_demo():
+    base().restaurar_ejemplo()
+    refrescar_menu()
+    for clave in ("conocidos", "dia_caja"):
+        st.session_state.pop(clave, None)
+    poner_mensaje("success", "La demostración quedó como nueva.")
 
 
 def pantalla_restaurante():
@@ -567,13 +594,17 @@ def pantalla_restaurante():
     vistas = {"🧾 Pedidos": vista_pedidos, "💰 Caja": vista_caja, "📊 Estadísticas": vista_estadisticas,
               "🍛 Platos y bebidas": vista_menu, "⚙️ Ajustes": vista_ajustes}
     st.title(f"🍽️ {ajustes()['nombre']}")
-    if not base().permanente:
-        st.warning("Falta conectar la base de datos. Si la app se reinicia, se borran el menú, los pedidos y la caja.")
+    if es_demo():
+        st.info("Versión de demostración: puedes probar todo con tranquilidad. Los datos son de ejemplo y se borran cada cierto tiempo.")
     mostrar_mensaje()
     vista = st.selectbox("Sección", list(vistas), key="vista")
     st.divider()
     vistas[vista]()
     st.divider()
+    if es_demo():
+        with st.popover("🔄 Dejar la demostración como nueva", width="stretch"):
+            st.write("Borra los pedidos de prueba y vuelve a los platos y ajustes de ejemplo.")
+            st.button("Sí, restaurar", on_click=restaurar_demo)
     st.button("🔒 Cerrar sesión", on_click=cerrar_sesion, width="stretch")
 
 
