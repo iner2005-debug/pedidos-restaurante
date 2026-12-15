@@ -50,6 +50,7 @@ MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "
 
 # Botón que pide permiso al celular y devuelve {lat, lng, precision}
 memoria = components.declare_component("memoria", path=str(Path(__file__).parent / "memoria"))
+subir_pantalla = components.declare_component("arriba", path=str(Path(__file__).parent / "arriba"))
 boton_ubicacion = components.declare_component("ubicacion", path=str(Path(__file__).parent / "ubicacion"))
 
 ESTILOS = """
@@ -97,10 +98,10 @@ div[class*="st-key-plato_si"] { border: 2px solid #d9381e !important; background
     border-radius: 50%; background: #15803d; }
 .mapas a { display: block; color: #1d4ed8 !important; text-decoration: underline !important; font-weight: 700;
     font-size: 1.05rem; padding: 10px 4px; overflow-wrap: anywhere; }
-a.flotante { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000; max-width: 560px; margin: auto;
-    background: #d9381e; color: #fff !important; text-decoration: none !important; font-weight: 800; font-size: 1.1rem;
-    display: flex; justify-content: space-between; border-radius: 16px; padding: 16px 18px; box-shadow: 0 8px 22px rgba(43,26,18,.35); animation: entra .3s; }
-.espacio { height: 70px; }
+.st-key-flotante { position: fixed !important; left: 16px; right: 16px; bottom: 56px; z-index: 1000; width: auto !important;
+    max-width: 560px; margin: auto; animation: entra .3s; }
+.st-key-flotante button { min-height: 58px; font-size: 1.1rem; box-shadow: 0 8px 22px rgba(43,26,18,.35); }
+.espacio { height: 110px; }
 </style>
 """
 
@@ -281,7 +282,7 @@ def enviar_pedido(total: int):
     try:
         oid = base().crear_pedido(
             carrito(), modo, s.get("pide_mesa"), s.get("pide_direccion"), s.get("pide_referencia"),
-            d.enlace_gps(s.get("pide_gps")) or s.get("pide_mapa"),
+            d.enlace_gps(s.get("pide_gps") or s.get("ubicacion")) or s.get("pide_mapa"),
             s.get("pide_nombre"), s.get("pide_celular"), s.get("pide_pago"), s.get("pide_nota"), total)
     except d.ErrorDatos as e:
         refrescar_menu()
@@ -291,6 +292,13 @@ def enviar_pedido(total: int):
     s.pide_nota = ""
     s.recien_enviado = True
     guardar_abiertos(pedidos_abiertos() + [oid])
+    ir_a_paso("seguir")
+
+
+def ir_a_paso(paso: str):
+    """El cliente pasa por tres pantallas: «menu», «pedido» y «seguir»."""
+    st.session_state.paso = paso
+    st.session_state.cambios_paso = st.session_state.get("cambios_paso", 0) + 1
 
 
 def pedidos_abiertos() -> list[str]:
@@ -325,6 +333,7 @@ def recordar_pedidos():
         ids = [i for i in guardados.split(",")[:MAX_PEDIDOS_ABIERTOS] if i and (base().pedido(i) or {}).get("id")]
         if ids:
             guardar_abiertos(ids)
+            ir_a_paso("seguir")
             st.rerun()
 
 
@@ -337,7 +346,7 @@ def seguimiento(oid: str):
     p = base().pedido(oid)
     if not p:
         cerrar_pedido(oid)
-        return
+        st.rerun()
     dom, estado = p["modo"] == "domicilio", p["estado"]
     texto = {"nuevo": "¡Recibimos tu pedido!", "preparando": "Lo estamos preparando",
              "listo": "¡Va en camino!" if dom else "¡Está listo!", "cancelado": "Pedido cancelado",
@@ -390,22 +399,47 @@ def pantalla_cliente():
         pedir_clave("cliente", conf["clave_cliente"], "Ingresa para ver el menú")
         return
 
-    portada(conf["frase"])
-    if es_demo():
-        st.caption("Versión de demostración. Usa un nombre, celular y dirección inventados.")
+    s = st.session_state
+    for clave in [k for k in s.keys() if k.startswith("pide_") and k != "pide_gps"]:
+        s[clave] = s[clave]  # conserva lo escrito aunque el cliente cambie de pantalla
+    recordar_pedidos()
+    paso = s.setdefault("paso", "seguir" if pedidos_abiertos() else "menu")
+    if s.get("cambios_paso"):
+        subir_pantalla(key=f"arriba_{s.cambios_paso}", default=None)
+
+    disponibles = [p for p in menu() if p["disponible"]]
+    elegido = carrito()
+    if (paso == "seguir" and not pedidos_abiertos()) or (paso == "pedido" and not elegido):
+        paso = s.paso = "menu"
+    if paso == "seguir":
+        pantalla_seguimiento()
+    elif paso == "pedido":
+        pantalla_pedido(conf, {p["id"]: p for p in disponibles}, elegido)
+    else:
+        pantalla_menu(conf, disponibles, elegido)
+
+
+def pantalla_seguimiento():
+    portada("Así va tu pedido", "🛵")
     if st.session_state.pop("recien_enviado", False):
         st.balloons()
         st.success("¡Pedido enviado! Aquí verás cómo avanza. Si cierras la página, vuelve a entrar y seguirá aquí.")
-    mostrar_mensaje()
-    recordar_pedidos()
-    for oid in pedidos_abiertos():
+    for oid in reversed(pedidos_abiertos()):
         seguimiento(oid)
+    st.divider()
+    st.button("➕ Pedir algo más", key="pedir_mas", on_click=ir_a_paso, args=("menu",), width="stretch")
 
-    disponibles = [p for p in menu() if p["disponible"]]
+
+def pantalla_menu(conf: dict, disponibles: list[dict], elegido: dict):
+    portada(conf["frase"])
+    if es_demo():
+        st.caption("Versión de demostración. Usa un nombre, celular y dirección inventados.")
+    mostrar_mensaje()
+    if pedidos_abiertos():
+        st.button("🛵 Ver cómo va mi pedido", key="ver_seguimiento", on_click=ir_a_paso, args=("seguir",), width="stretch")
     if not disponibles:
         st.info("El menú todavía está vacío. Vuelve a mirar en un rato.")
         return
-    elegido = carrito()
     hay = [c for c in d.CATEGORIAS if any(p["categoria"] == c for p in disponibles)]
     st.subheader("¿Qué se te antoja?")
     ver = st.pills("Categoría", ["Todo"] + hay, default="Todo", key="categoria", label_visibility="collapsed",
@@ -418,15 +452,17 @@ def pantalla_cliente():
     if not elegido:
         st.info("👆 Toca «Agregar» en lo que quieras pedir.")
         return
-    finalizar_pedido(conf, {p["id"]: p for p in disponibles}, elegido)
+    subtotal = sum(int(p["precio"]) * elegido.get(p["id"], 0) for p in disponibles)
+    st.markdown('<div class="espacio"></div>', unsafe_allow_html=True)
+    with st.container(key="flotante"):
+        st.button(f"🛒 Continuar con mi pedido ({sum(elegido.values())}), {d.pesos(subtotal)}", key="continuar", type="primary",
+                  on_click=ir_a_paso, args=("pedido",), width="stretch")
 
 
-def finalizar_pedido(conf: dict, precios: dict, elegido: dict):
+def pantalla_pedido(conf: dict, precios: dict, elegido: dict):
     subtotal = sum(int(precios[i]["precio"]) * n for i, n in elegido.items())
-    unidades = sum(elegido.values())
-
-    st.divider()
-    st.subheader("🛒 Tu pedido", anchor="tu-pedido")
+    st.button("⬅️ Volver al menú", key="volver_menu", on_click=ir_a_paso, args=("menu",))
+    st.subheader("🛒 Tu pedido")
     for i, n in elegido.items():
         with st.container(border=True):
             st.markdown(f'<div class="barra"><div class="nom"><span>{html.escape(precios[i]["nombre"])}</span>'
@@ -440,7 +476,9 @@ def finalizar_pedido(conf: dict, precios: dict, elegido: dict):
                              horizontal=True, label_visibility="collapsed") == "🛵 A domicilio"
     if domicilio:
         st.text_input("Dirección y barrio", key="pide_direccion", max_chars=160)
-        boton_ubicacion(guardada=st.session_state.get("pide_gps"), key="pide_gps", default=None)
+        punto = boton_ubicacion(guardada=st.session_state.get("ubicacion"), key="pide_gps", default=None)
+        if punto:
+            st.session_state.ubicacion = punto
         st.text_input("Cómo llegar (opcional)", key="pide_referencia", max_chars=160,
                       placeholder="Torre, apartamento, portería")
         with st.expander("¿No funciona el botón de ubicación? Pega un enlace"):
@@ -448,9 +486,10 @@ def finalizar_pedido(conf: dict, precios: dict, elegido: dict):
                           placeholder="https://maps.app.goo.gl/…")
     else:
         mesas = list(range(1, conf["mesas"] + 1))
-        del_qr = st.query_params.get("mesa", "")
-        st.selectbox("Mesa", mesas, key="pide_mesa", placeholder="Elige tu mesa",
-                     index=int(del_qr) - 1 if del_qr.isdecimal() and int(del_qr) in mesas else None)
+        if st.session_state.get("pide_mesa") not in mesas:
+            del_qr = st.query_params.get("mesa", "")
+            st.session_state.pide_mesa = int(del_qr) if del_qr.isdecimal() and int(del_qr) in mesas else None
+        st.selectbox("Mesa", mesas, key="pide_mesa", placeholder="Elige tu mesa", index=None)
     st.markdown("#### 2. ¿Quién recibe?")
     st.text_input("Tu nombre", key="pide_nombre", max_chars=60)
     st.text_input("Celular", key="pide_celular", max_chars=20)
@@ -462,10 +501,10 @@ def finalizar_pedido(conf: dict, precios: dict, elegido: dict):
     total = subtotal + (conf["domicilio"] if domicilio else 0)
     if domicilio:
         st.caption(f"Incluye domicilio: {d.pesos(conf['domicilio'])}")
+    mostrar_mensaje()  # si falta un dato, el aviso sale junto al botón
     st.button(f"📨 Enviar pedido por {d.pesos(total)}", key="enviar_pedido", type="primary", on_click=enviar_pedido,
               args=(total,), width="stretch")
-    st.markdown(f'<div class="espacio"></div><a class="flotante" href="#tu-pedido" target="_self"><span>🛒 Ver pedido ({unidades})</span>'
-                f'<span>{ph(subtotal)}</span></a>', unsafe_allow_html=True)
+    st.markdown('<div class="espacio"></div>', unsafe_allow_html=True)
 
 
 # =====================================================================

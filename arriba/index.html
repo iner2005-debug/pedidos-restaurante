@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"></head><body>
+<script>
+// Componente invisible: al cambiar de pantalla, muestra la nueva desde arriba.
+const enviar=(type,d)=>parent.postMessage({isStreamlitMessage:true,type,...d},'*');
+let hecho=false;
+const subir=()=>{try{const p=parent.document;
+ for(const e of [p.querySelector('[data-testid="stMain"]'),p.querySelector('section.main'),p.scrollingElement])e?.scrollTo({top:0,behavior:'instant'})}catch{}};
+addEventListener('message',e=>{if(e.data?.type!=='streamlit:render')return;
+ enviar('streamlit:setFrameHeight',{height:0});
+ if(!hecho){hecho=true;subir();setTimeout(subir,120);setTimeout(subir,400)}});
+enviar('streamlit:componentReady',{apiVersion:1});
+</script></body></html>
